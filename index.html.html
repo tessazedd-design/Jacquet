@@ -1,0 +1,1990 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#244b35">
+<title>AgriParcelles v4.9 — Cloud, PIN, Inventaire &amp; Entretiens</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<style>
+:root{
+  --green:#244b35;
+  --green-light:#2f6346;
+  --pale:#edf4ee;
+  --ink:#17231b;
+  --muted:#5c6b60;
+  --border:#dbe4dd;
+  --bg:#f4f7f4;
+  --danger:#b83227;
+  --danger-bg:#fdf2f1;
+  --amber:#9a5b13;
+  --amber-bg:#fef8ee;
+  --blue:#1e568a;
+  --blue-bg:#eef5fc;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);padding-bottom:84px}
+
+header{background:var(--green);color:#fff;padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1000;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header h1{font-size:19px;margin:0;display:flex;align-items:center;gap:6px}
+header p{margin:2px 0 0;color:#d6e6da;font-size:12px}
+.header-badges{display:flex;gap:6px;align-items:center}
+.user-badge{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);color:#fff;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block}
+.sync-dot.online{background:#4ade80}
+main{max-width:760px;margin:auto;padding:12px;display:grid;gap:12px}
+.view{display:none;gap:12px}
+.view.active{display:grid}
+.card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:15px;box-shadow:0 2px 8px rgba(19,42,24,.05)}
+h2{font-size:17px;margin:0 0 8px;color:var(--green)}
+h3{font-size:15px;margin:0 0 6px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 10px}
+label{display:block;font-weight:600;font-size:13px;margin:11px 0 4px;color:#2b3a30}
+input,select,textarea,button{font:inherit}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #c5d1c8;border-radius:10px;background:#fff;color:var(--ink);font-size:15px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--green);border-color:var(--green)}
+textarea{resize:vertical;min-height:72px}
+button{border:0;border-radius:11px;padding:12px 14px;background:var(--green);color:#fff;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.6;cursor:not-allowed}
+button.secondary{background:var(--pale);color:var(--green);border:1px solid #c4d7c8}
+button.danger{background:var(--danger-bg);color:var(--danger);border:1px solid #f2c6c2}
+button.small{padding:7px 11px;font-size:13px;border-radius:8px}
+button.xs{padding:4px 8px;font-size:12px;border-radius:7px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.actions button{flex:1;min-width:120px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#map{height:46vh;min-height:290px;border-radius:12px;overflow:hidden;background:#e4ebe5;border:1px solid var(--border)}
+#status{font-size:13px;color:var(--green);font-weight:500;min-height:18px;margin-top:8px}
+
+.parcel-item{padding:12px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;background:#fafcfa}
+.parcel-item:last-child{margin-bottom:0}
+.parcel-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.parcel-title{font-weight:700;font-size:16px;color:var(--ink)}
+.parcel-meta{font-size:13px;color:var(--muted);margin-top:2px}
+.parcel-badges{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:600;background:var(--pale);color:var(--green)}
+.badge.cepees{background:#eef3fa;color:#274c77}
+.badge.both{background:#f3eef8;color:#5b3a7d}
+.badge.site{background:var(--amber-bg);color:var(--amber);border:1px solid #f0d7b0}
+.parcel-btns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.parcel-btns button{flex:1;min-width:95px}
+
+/* TABLEAU INVENTAIRE */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;margin-top:10px;max-height:55vh;background:#fff}
+table.inv-table{width:100%;border-collapse:collapse;font-size:13px;min-width:420px}
+table.inv-table thead th{position:sticky;top:0;background:var(--green);color:#fff;text-align:left;padding:9px 10px;font-weight:600;white-space:nowrap;z-index:2}
+table.inv-table tbody td{padding:8px 10px;border-bottom:1px solid #ebf0ec;vertical-align:top}
+table.inv-table tbody tr:nth-child(even){background:#f7faf8}
+table.inv-table tbody tr:last-child td{border-bottom:0}
+table.inv-table tbody td.editable-cell{cursor:text}
+table.inv-table tbody td.editable-cell:hover{background:#e7f3ea}
+table.inv-table tbody td.cell-edited{background:#fff8e6;box-shadow:inset 0 0 0 1px #e5b84b}
+.inv-cell-input{width:100%;padding:5px 7px;font-size:13px;border:2px solid var(--green);border-radius:6px;background:#fff;color:var(--ink)}
+.inv-meta-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);margin-top:8px}
+
+.interv-item{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.interv-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eff3f0;padding-bottom:6px;margin-bottom:8px}
+.interv-date{font-weight:700;color:var(--green);font-size:14px}
+.interv-type{font-weight:700;font-size:15px}
+.interv-row{font-size:13px;color:#334237;margin:4px 0}
+.interv-row strong{color:var(--ink)}
+.interv-photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.interv-photos img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--border);cursor:pointer}
+.photo-preview-box{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.photo-thumb{position:relative;width:72px;height:72px}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--border)}
+.photo-thumb span{position:absolute;top:-6px;right:-6px;background:var(--danger);color:#fff;width:20px;height:20px;border-radius:50%;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700}
+
+nav.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);display:flex;z-index:1000;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+nav.bottom-nav button{flex:1;background:transparent;color:var(--muted);border-radius:0;padding:10px 2px;flex-direction:column;gap:3px;font-size:10.5px;font-weight:600}
+nav.bottom-nav button.active{color:var(--green);background:#f2f7f3;border-top:3px solid var(--green)}
+nav.bottom-nav button span.ico{font-size:18px;line-height:1}
+
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:2000;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.modal img{max-width:100%;max-height:85vh;border-radius:12px}
+.modal-card{background:#fff;border-radius:16px;padding:18px;max-width:440px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.modal-card h3{margin:0 0 10px;color:var(--green);font-size:17px}
+
+.role-banner{background:var(--amber-bg);border:1px solid #f0d7b0;color:var(--amber);padding:9px 12px;border-radius:10px;font-size:13px;margin-bottom:10px}
+.info-banner{background:var(--blue-bg);border:1px solid #c3dcf2;color:var(--blue);padding:10px 12px;border-radius:10px;font-size:13px;margin-bottom:10px}
+.step-box{background:#f8faf8;border-left:3px solid var(--green);padding:10px 12px;border-radius:0 10px 10px 0;margin-bottom:10px;font-size:13px}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:14px 0}
+footer{font-size:11px;color:var(--muted);text-align:center;padding:6px 12px 16px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🌱 AgriParcelles</h1>
+    <p id="headerSub">Mode Local (hors-ligne)</p>
+  </div>
+  <div class="header-badges">
+    <button id="syncNowBtn" class="user-badge" title="Synchroniser avec l'équipe">
+      <span id="syncDot" class="sync-dot"></span>
+      <span id="syncLabel">Local</span>
+    </button>
+    <button id="roleToggleBtn" class="user-badge" title="Profil utilisateur">
+      <span id="roleIcon">👷</span> <span id="roleLabel">Collab.</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- ONGLET 1 : CARTE & PARCELLES -->
+  <section id="view-parcelles" class="view active">
+    <div class="card">
+      <h2>1. Carte IGN &amp; Dessin</h2>
+      <p class="hint">Zoome sur ta parcelle, clique sur l'outil polygone (pentagone noir à gauche) pour tracer le contour.</p>
+      <div id="map" aria-label="Carte IGN des parcelles"></div>
+      <div class="actions">
+        <button id="locate" class="secondary">◎ Ma position GPS</button>
+        <button id="basemap" class="secondary">Vue : Photo IGN</button>
+      </div>
+      <div id="status" role="status"></div>
+    </div>
+
+    <div class="card" id="drawFormCard">
+      <h2>2. Enregistrer une parcelle</h2>
+      <div id="collabParcelNotice" class="role-banner" style="display:none">
+        Mode <strong>Collaborateur</strong> : tu peux consulter les parcelles et ajouter des interventions, mais seul l'Administrateur peut créer ou supprimer une parcelle.
+      </div>
+      <div id="parcelFormFields">
+        <label for="parcelName">Nom de la parcelle</label>
+        <input id="parcelName" placeholder="Ex. Les Grandes Terres" maxlength="60">
+        <div class="grid-2">
+          <div>
+            <label for="parcelSite">Site de production</label>
+            <select id="parcelSite">
+              <option value="Saint-Péray">Saint-Péray</option>
+              <option value="Toulaud">Toulaud</option>
+              <option value="Livron">Livron</option>
+            </select>
+          </div>
+          <div>
+            <label for="crop">Type de culture</label>
+            <select id="crop">
+              <option value="Tiges">Tiges</option>
+              <option value="Cépées">Cépées</option>
+              <option value="Tiges / Cépées">Tiges / Cépées</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="saveParcel">Enregistrer la parcelle</button>
+          <button id="clearDraw" class="secondary">Effacer le dessin</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Mes parcelles (<span id="parcelCount">0</span>)</h2>
+      <label for="filterSite" style="margin-top:4px">Filtrer par site de production</label>
+      <select id="filterSite" style="margin-bottom:10px">
+        <option value="ALL">Tous les sites</option>
+        <option value="Saint-Péray">Saint-Péray</option>
+        <option value="Toulaud">Toulaud</option>
+        <option value="Livron">Livron</option>
+      </select>
+      <div id="parcelsList"></div>
+    </div>
+  </section>
+
+  <!-- ONGLET 2 : NOUVELLE INTERVENTION -->
+  <section id="view-intervention" class="view">
+    <div class="card">
+      <h2>🚜 Nouvelle intervention</h2>
+      <p class="hint">Enregistre un travail réalisé sur une parcelle. Si le Cloud est actif, il sera visible par toute l'équipe.</p>
+
+      <label for="intParcel">Parcelle concernée *</label>
+      <select id="intParcel"></select>
+
+      <div class="grid-2">
+        <div>
+          <label for="intDate">Date *</label>
+          <input type="date" id="intDate">
+        </div>
+        <div>
+          <label for="intDuration">Durée (heures)</label>
+          <input type="number" id="intDuration" step="0.25" min="0" placeholder="Ex. 2.5">
+        </div>
+      </div>
+
+      <label for="intWorkType">Type de travail *</label>
+      <select id="intWorkType">
+        <option value="Taille">Taille</option>
+        <option value="Traitement phytosanitaire">Traitement phytosanitaire</option>
+        <option value="Fertilisation / Amendement">Fertilisation / Amendement</option>
+        <option value="Travail du sol / Broyage">Travail du sol / Broyage</option>
+        <option value="Irrigation">Irrigation</option>
+        <option value="Récolte">Récolte</option>
+        <option value="Plantation / Remplacement">Plantation / Remplacement</option>
+        <option value="Observation / Autre">Observation / Autre</option>
+      </select>
+
+      <label for="intMachine">Tracteur et matériel utilisés</label>
+      <input id="intMachine" placeholder="Ex. Tracteur Fendt 211 + Broyeur">
+
+      <label for="intProducts">Produits et doses</label>
+      <input id="intProducts" placeholder="Ex. Bouillie bordelaise 2 kg/ha, Engrais NPK...">
+
+      <label for="intComments">Commentaires / Observations</label>
+      <textarea id="intComments" placeholder="Conditions météo, état sanitaire, réglages..."></textarea>
+
+      <label>Photos du chantier (appareil photo ou galerie)</label>
+      <input type="file" id="intPhotoInput" accept="image/*" capture="environment" multiple hidden>
+      <div class="actions">
+        <button type="button" id="addPhotoBtn" class="secondary">📷 Prendre / Choisir une photo</button>
+      </div>
+      <div id="photoPreview" class="photo-preview-box"></div>
+
+      <div class="actions" style="margin-top:16px">
+        <button id="saveIntervention">💾 Enregistrer l'intervention</button>
+      </div>
+      <div id="intStatus" style="font-size:13px;color:var(--green);margin-top:8px;font-weight:600"></div>
+    </div>
+  </section>
+
+  <!-- ONGLET 3 : INVENTAIRE EXCEL PAR PARCELLE -->
+  <section id="view-inventaire" class="view">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <h2 style="margin:0">📦 Inventaire parcelle</h2>
+        <button class="secondary small" id="backToParcelsBtn">← Retour parcelles</button>
+      </div>
+      <p id="invHint" class="hint">Importe un fichier Excel (.xlsx, .xls) ou CSV pour afficher le tableau d'inventaire de cette parcelle. Clique sur une cellule pour la modifier, ou ajoute/supprime des lignes.</p>
+
+      <label for="invParcelSelect">Parcelle sélectionnée</label>
+      <select id="invParcelSelect"></select>
+
+      <div id="invImportBox" style="margin-top:10px">
+        <input type="file" id="invExcelInput" accept=".xlsx,.xls,.csv" hidden>
+        <div class="actions">
+          <button type="button" id="importExcelBtn">📊 Importer un fichier Excel (.xlsx / .csv)</button>
+          <button type="button" id="addInvRowBtn" class="secondary" style="display:none">➕ Ajouter une ligne</button>
+          <button type="button" id="revertInvBtn" class="secondary" style="display:none">↩️ Annuler modifs</button>
+          <button type="button" id="exportExcelBtn" class="secondary" style="display:none">⬇️ Exporter (.xlsx)</button>
+          <button type="button" id="clearInvBtn" class="danger" style="display:none">🗑️ Supprimer l'inventaire</button>
+        </div>
+        <div id="invSheetPickerWrap" style="display:none;margin-top:8px">
+          <label for="invSheetSelect">Feuille du fichier Excel à afficher</label>
+          <select id="invSheetSelect"></select>
+        </div>
+        <div id="invStatus" style="font-size:13px;color:var(--green);font-weight:600;margin-top:8px"></div>
+      </div>
+
+      <div id="invSearchWrap" style="display:none;margin-top:10px">
+        <input id="invSearchInput" placeholder="🔎 Rechercher dans le tableau (variété, calibre, rang…)">
+      </div>
+
+      <div id="invMetaBar" class="inv-meta-bar"></div>
+      <div id="invTableContainer">
+        <p class="empty">Aucun inventaire Excel importé pour cette parcelle.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ONGLET 4 : HISTORIQUE -->
+  <section id="view-historique" class="view">
+    <div class="card">
+      <h2>📋 Historique des interventions</h2>
+      <div class="grid-2">
+        <div>
+          <label for="filterParcel">Filtrer par parcelle</label>
+          <select id="filterParcel"><option value="ALL">Toutes les parcelles</option></select>
+        </div>
+        <div>
+          <label for="filterYear">Filtrer par année</label>
+          <select id="filterYear"><option value="ALL">Toutes les années</option></select>
+        </div>
+      </div>
+      <div id="historySummary" class="hint" style="margin-top:10px;font-weight:600;color:var(--green)"></div>
+      <div id="interventionsList" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- ONGLET 5 : CLOUD ÉQUIPE & SAUVEGARDE -->
+  <section id="view-equipe" class="view">
+    <div class="card">
+      <h2>☁️ Connexion Équipe (4 à 5 téléphones)</h2>
+      <div id="cloudStatusBanner" class="info-banner">
+        État : <strong>Non connecté au Cloud</strong> (données enregistrées uniquement sur ce téléphone).
+      </div>
+
+      <label for="farmCodeInput">1. Code secret de ton exploitation (invente un mot de passe)</label>
+      <input id="farmCodeInput" placeholder="Ex. FERME-DUPONT-2026" autocomplete="off">
+
+      <label for="supaUrlInput">2. Adresse du serveur Supabase (Project URL)</label>
+      <input id="supaUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co" autocomplete="off">
+
+      <label for="supaKeyInput">3. Clé publique Supabase (anon public key)</label>
+      <input id="supaKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." autocomplete="off">
+
+      <div class="actions">
+        <button id="connectCloudBtn">🔗 Activer &amp; Synchroniser</button>
+        <button id="pushLocalToCloudBtn" class="secondary">⬆️ Envoyer mes données locales vers le Cloud</button>
+      </div>
+      <div id="cloudMsg" style="font-size:13px;font-weight:600;margin-top:8px;color:var(--green)"></div>
+
+      <details style="margin-top:12px">
+        <summary style="cursor:pointer;font-weight:600;color:var(--blue);font-size:14px">📖 Comment obtenir l'adresse et la clé gratuite en 3 min ?</summary>
+        <div class="step-box" style="margin-top:8px">
+          1. Va sur <strong>supabase.com</strong> et crée un compte gratuit.<br>
+          2. Clique sur <strong>New Project</strong> (nom : <em>AgriParcelles</em>, région : <em>West EU Paris/Frankfurt</em>).<br>
+          3. Dans le menu de gauche, ouvre <strong>SQL Editor</strong>, colle le code SQL fourni dans le message et clique sur <strong>Run</strong>.<br>
+          4. Va dans <strong>Project Settings (roue dentée) &gt; API</strong> et copie <em>Project URL</em> et <em>anon public</em> ici.<br>
+          5. Partage ensuite le fichier HTML + ces 3 informations à tes 4 collaborateurs !
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>👥 Mon Profil &amp; Droits sur cet appareil</h2>
+      <div id="roleLockNotice" class="role-banner" style="display:none">
+        🔒 <strong>Rôle verrouillé en mode Collaborateur</strong> : seul le mode Administrateur peut repasser ce téléphone en Administrateur (avec le code PIN).
+      </div>
+      <label for="userNameInput">Prénom de l'opérateur</label>
+      <input id="userNameInput" placeholder="Ex. Chef d'exploitation ou Jean">
+      <label for="userRoleSelect">Rôle actif</label>
+      <select id="userRoleSelect">
+        <option value="admin">👑 Administrateur (tous droits : parcelles, interventions, suppression)</option>
+        <option value="collab">👷 Collaborateur (consultation + ajout d'interventions uniquement)</option>
+      </select>
+      <div class="actions">
+        <button id="saveProfileBtn">Enregistrer mon profil</button>
+      </div>
+    </div>
+
+    <div class="card" id="adminPinCard">
+      <h2>🔐 Code PIN Administrateur</h2>
+      <p id="pinDesc" class="hint">Protège le passage en mode Administrateur par un code à 4 chiffres minimum sur ce téléphone.</p>
+      <div id="pinSetBox">
+        <label for="adminPinInput">Définir ou modifier le code PIN (4 chiffres min.)</label>
+        <input type="password" inputmode="numeric" id="adminPinInput" maxlength="12" placeholder="Ex. 2026">
+        <div class="actions">
+          <button id="savePinBtn" class="secondary">💾 Enregistrer le code PIN</button>
+        </div>
+      </div>
+      <div id="pinUnlockBox" style="display:none">
+        <label for="unlockPinInput">Code PIN Administrateur pour repasser en Admin</label>
+        <input type="password" inputmode="numeric" id="unlockPinInput" maxlength="12" placeholder="Saisis le code PIN">
+        <div class="actions">
+          <button id="unlockAdminBtn">🔓 Débloquer le mode Admin</button>
+        </div>
+      </div>
+      <div id="pinMsg" style="font-size:13px;font-weight:600;margin-top:8px;color:var(--green)"></div>
+    </div>
+
+    <div class="card">
+      <h2>💾 Sauvegarde de sécurité (Fichier)</h2>
+      <p class="hint">Exporte une copie complète de toutes tes parcelles, inventaires et interventions sur ton téléphone.</p>
+      <div class="actions">
+        <button id="exportFullBtn" class="secondary">📤 Exporter (.json)</button>
+        <button id="importFullBtn" class="secondary">📥 Importer (.json / GeoJSON)</button>
+        <input id="importFullFile" type="file" accept=".json,.geojson,application/json" hidden>
+      </div>
+    </div>
+  </section>
+
+  <!-- ONGLET : ENTRETIENS MACHINE -->
+  <section id="view-entretiens" class="view">
+    <div class="card">
+      <h2>🔧 Nouvel entretien / réparation machine</h2>
+      <p class="hint">Suis les réparations, vidanges, révisions et heures compteur de ton matériel.</p>
+
+      <label for="maintMachine">Machine concernée *</label>
+      <input id="maintMachine" list="machineSuggestions" placeholder="Ex. Tracteur Fendt 211, Broyeur...">
+      <datalist id="machineSuggestions"></datalist>
+
+      <div class="grid-2">
+        <div>
+          <label for="maintDate">Date *</label>
+          <input type="date" id="maintDate">
+        </div>
+        <div>
+          <label for="maintHours">Compteur (heures)</label>
+          <input type="number" id="maintHours" step="1" min="0" placeholder="Ex. 1420">
+        </div>
+      </div>
+
+      <label for="maintType">Type d'intervention *</label>
+      <select id="maintType">
+        <option value="Vidange">Vidange</option>
+        <option value="Révision périodique">Révision périodique</option>
+        <option value="Réparation mécanique">Réparation mécanique</option>
+        <option value="Hydraulique">Hydraulique</option>
+        <option value="Électrique / Capteur">Électrique / Capteur</option>
+        <option value="Pneumatiques">Pneumatiques</option>
+        <option value="Affûtage / Pièces d'usure">Affûtage / Pièces d'usure</option>
+        <option value="Graissage">Graissage</option>
+        <option value="Contrôle technique">Contrôle technique</option>
+        <option value="Autre">Autre</option>
+      </select>
+
+      <div class="grid-2">
+        <div>
+          <label for="maintDuration">Durée (heures)</label>
+          <input type="number" id="maintDuration" step="0.25" min="0" placeholder="Ex. 1.5">
+        </div>
+        <div>
+          <label for="maintCost">Coût (€)</label>
+          <input type="number" id="maintCost" step="0.01" min="0" placeholder="Ex. 185.00">
+        </div>
+      </div>
+
+      <label for="maintParts">Pièces changées / Fournitures</label>
+      <input id="maintParts" placeholder="Ex. Filtre à huile, courroie, 10L huile 15W40...">
+
+      <label for="maintComments">Commentaires / Garage / Prochain entretien</label>
+      <textarea id="maintComments" placeholder="Nom du garage, référence pièce, prochain contrôle..."></textarea>
+
+      <label>Photos (facture, pièce, réparation)</label>
+      <input type="file" id="maintPhotoInput" accept="image/*" capture="environment" multiple hidden>
+      <div class="actions">
+        <button type="button" id="addMaintPhotoBtn" class="secondary">📷 Prendre / Choisir une photo</button>
+      </div>
+      <div id="maintPhotoPreview" class="photo-preview-box"></div>
+
+      <div class="actions" style="margin-top:16px">
+        <button id="saveMaintBtn">💾 Enregistrer l'entretien</button>
+      </div>
+      <div id="maintStatus" style="font-size:13px;color:var(--green);margin-top:8px;font-weight:600"></div>
+    </div>
+
+    <div class="card">
+      <h2>📋 Suivi &amp; Historique des entretiens</h2>
+      <div class="grid-2">
+        <div>
+          <label for="filterMaintMachine">Filtrer par machine</label>
+          <select id="filterMaintMachine"><option value="ALL">Toutes les machines</option></select>
+        </div>
+        <div>
+          <label for="filterMaintType">Filtrer par type</label>
+          <select id="filterMaintType"><option value="ALL">Tous les types</option></select>
+        </div>
+      </div>
+      <div id="maintSummary" class="hint" style="margin-top:10px;font-weight:600;color:var(--green)"></div>
+      <div id="maintList" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>AgriParcelles v4.9 — Parcelles IGN, Inventaire Excel Éditable, Collaborateur par défaut &amp; Synchronisation Équipe. Fonds aériens © IGN.</footer>
+
+<nav class="bottom-nav" aria-label="Navigation principale">
+  <button class="active" data-target="view-parcelles"><span class="ico">🗺️</span>Parcelles</button>
+  <button data-target="view-intervention"><span class="ico">🚜</span>Intervention</button>
+  <button data-target="view-historique"><span class="ico">📋</span>Historique</button>
+  <button data-target="view-entretiens"><span class="ico">🔧</span>Entretiens</button>
+  <button data-target="view-equipe"><span class="ico">☁️</span>Équipe / Cloud</button>
+</nav>
+
+<div id="editParcelModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editParcelTitle">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <h3 id="editParcelTitle">✏️ Modifier la parcelle</h3>
+    <label for="editParcelName">Nom de la parcelle</label>
+    <input id="editParcelName" maxlength="60">
+    <div class="grid-2">
+      <div>
+        <label for="editParcelSite">Site de production</label>
+        <select id="editParcelSite">
+          <option value="Saint-Péray">Saint-Péray</option>
+          <option value="Toulaud">Toulaud</option>
+          <option value="Livron">Livron</option>
+        </select>
+      </div>
+      <div>
+        <label for="editParcelCrop">Type de culture</label>
+        <select id="editParcelCrop">
+          <option value="Tiges">Tiges</option>
+          <option value="Cépées">Cépées</option>
+          <option value="Tiges / Cépées">Tiges / Cépées</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:14px">
+      <button type="button" id="confirmEditParcelBtn">💾 Enregistrer</button>
+      <button type="button" class="secondary" id="cancelEditParcelBtn">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<div id="photoModal" class="modal" onclick="this.classList.remove('open')">
+  <img id="modalImg" src="" alt="Photo intervention agrandie">
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+
+  // --- 1. STOCKAGE LOCAL (CONSERVATION V2, V3 & V4) ---
+  let parcels = JSON.parse(localStorage.getItem('agriparcelles_parcels') || '[]');
+  let migrated = false;
+  parcels.forEach((p, idx) => {
+    if (!p.id) {
+      p.id = 'p_' + Date.now() + '_' + idx;
+      migrated = true;
+    }
+  });
+  if (migrated) localStorage.setItem('agriparcelles_parcels', JSON.stringify(parcels));
+
+  let interventions = JSON.parse(localStorage.getItem('agriparcelles_interventions') || '[]');
+  let profile = JSON.parse(localStorage.getItem('agriparcelles_profile') || '{"name":"Collaborateur","role":"collab"}');
+  let cloudCfg = JSON.parse(localStorage.getItem('agriparcelles_cloud') || '{"url":"","key":"","farmCode":""}');
+  let pendingPhotos = [];
+  let isCloudOnline = false;
+  let currentWorkbook = null;
+  let currentFileName = '';
+
+  function saveParcelsLocal() {
+    localStorage.setItem('agriparcelles_parcels', JSON.stringify(parcels));
+  }
+  function saveInterventionsLocal() {
+    try {
+      localStorage.setItem('agriparcelles_interventions', JSON.stringify(interventions));
+      return true;
+    } catch (e) {
+      alert("Mémoire du téléphone pleine (trop de photos). Exporte une sauvegarde.");
+      return false;
+    }
+  }
+
+  // --- 2. MOTEUR DE SYNCHRONISATION CLOUD (SUPABASE REST API) ---
+  function isCloudConfigured() {
+    return Boolean(cloudCfg.url && cloudCfg.key && cloudCfg.farmCode);
+  }
+
+  function updateCloudUI(online, textOverride) {
+    isCloudOnline = online;
+    const dot = $('syncDot');
+    const lbl = $('syncLabel');
+    const sub = $('headerSub');
+    const banner = $('cloudStatusBanner');
+
+    if (online) {
+      dot.classList.add('online');
+      lbl.textContent = 'Synchronisé';
+      sub.textContent = 'Connecté · Ferme : ' + cloudCfg.farmCode;
+      banner.className = 'info-banner';
+      banner.style.background = '#edf7ef';
+      banner.style.borderColor = '#b7dec0';
+      banner.style.color = '#1e522d';
+      banner.innerHTML = `✅ <strong>Connecté au Cloud</strong> — Exploitation : <strong>${escapeHtml(cloudCfg.farmCode)}</strong>. Les données sont partagées avec l'équipe.`;
+    } else if (isCloudConfigured()) {
+      dot.classList.remove('online');
+      lbl.textContent = 'Hors-ligne';
+      sub.textContent = 'Mode hors-ligne (en attente réseau)';
+      banner.className = 'role-banner';
+      banner.innerHTML = `⚠️ <strong>Mode hors-ligne</strong> — Impossible de joindre le serveur pour le moment. Tes saisies sont gardées sur le téléphone.`;
+    } else {
+      dot.classList.remove('online');
+      lbl.textContent = 'Local';
+      sub.textContent = 'Mode Local (1 seul téléphone)';
+    }
+    if (textOverride) $('cloudMsg').textContent = textOverride;
+  }
+
+  async function supaFetch(path, options = {}) {
+    const baseUrl = cloudCfg.url.replace(/\/+$/, '');
+    const headers = {
+      'apikey': cloudCfg.key,
+      'Authorization': 'Bearer ' + cloudCfg.key,
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    };
+    const res = await fetch(baseUrl + '/rest/v1/' + path, { ...options, headers });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || ('Erreur HTTP ' + res.status));
+    }
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  async function syncFromCloud(silent = false) {
+    if (!isCloudConfigured()) return;
+    if (!silent) $('syncLabel').textContent = 'Synchro…';
+    try {
+      const fc = encodeURIComponent(cloudCfg.farmCode);
+      const remoteParcels = await supaFetch(`agri_parcels?farm_code=eq.${fc}&select=*`);
+      const remoteIntervs = await supaFetch(`agri_interventions?farm_code=eq.${fc}&select=*`);
+
+      if (Array.isArray(remoteParcels)) {
+        parcels = remoteParcels.map(r => r.data);
+        saveParcelsLocal();
+      }
+      if (Array.isArray(remoteIntervs)) {
+        interventions = remoteIntervs.map(r => r.data);
+        saveInterventionsLocal();
+      }
+      redrawSavedParcels(false);
+      renderParcels();
+      populateParcelSelects();
+      populateFilterSelects();
+      renderHistory();
+      if ($('view-inventaire').classList.contains('active')) {
+        populateInventoryParcelSelect($('invParcelSelect').value);
+        renderInventoryView();
+      }
+      updateCloudUI(true, silent ? '' : '✅ Données synchronisées avec l’équipe !');
+    } catch (err) {
+      console.error(err);
+      updateCloudUI(false, silent ? '' : '⚠️ Erreur de connexion : ' + err.message);
+    }
+  }
+
+  async function pushParcelToCloud(parcelObj) {
+    if (!isCloudConfigured()) return;
+    try {
+      await supaFetch('agri_parcels', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates' },
+        body: JSON.stringify({
+          id: parcelObj.id,
+          farm_code: cloudCfg.farmCode,
+          data: parcelObj
+        })
+      });
+      updateCloudUI(true);
+    } catch (e) {
+      updateCloudUI(false);
+    }
+  }
+
+  async function deleteParcelFromCloud(parcelId) {
+    if (!isCloudConfigured()) return;
+    try {
+      const fc = encodeURIComponent(cloudCfg.farmCode);
+      const pid = encodeURIComponent(parcelId);
+      await supaFetch(`agri_parcels?id=eq.${pid}&farm_code=eq.${fc}`, { method: 'DELETE' });
+      updateCloudUI(true);
+    } catch (e) {
+      updateCloudUI(false);
+    }
+  }
+
+  async function pushInterventionToCloud(intObj) {
+    if (!isCloudConfigured()) return;
+    try {
+      await supaFetch('agri_interventions', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates' },
+        body: JSON.stringify({
+          id: intObj.id,
+          farm_code: cloudCfg.farmCode,
+          data: intObj
+        })
+      });
+      updateCloudUI(true);
+    } catch (e) {
+      updateCloudUI(false);
+    }
+  }
+
+  async function deleteInterventionFromCloud(intId) {
+    if (!isCloudConfigured()) return;
+    try {
+      const fc = encodeURIComponent(cloudCfg.farmCode);
+      const iid = encodeURIComponent(intId);
+      await supaFetch(`agri_interventions?id=eq.${iid}&farm_code=eq.${fc}`, { method: 'DELETE' });
+      updateCloudUI(true);
+    } catch (e) {
+      updateCloudUI(false);
+    }
+  }
+
+  $('connectCloudBtn').onclick = async () => {
+    if (profile.role !== 'admin') {
+      $('cloudMsg').textContent = '⚠️ Seul l’Administrateur peut modifier la configuration Cloud.';
+      return;
+    }
+    const farmCode = $('farmCodeInput').value.trim();
+    const url = $('supaUrlInput').value.trim();
+    const key = $('supaKeyInput').value.trim();
+    if (!farmCode || !url || !key) {
+      $('cloudMsg').textContent = '⚠️ Remplis les 3 champs (Code ferme, URL et Clé).';
+      return;
+    }
+    cloudCfg = { farmCode, url, key };
+    localStorage.setItem('agriparcelles_cloud', JSON.stringify(cloudCfg));
+    $('cloudMsg').textContent = 'Connexion en cours…';
+    await syncFromCloud(false);
+  };
+
+  $('pushLocalToCloudBtn').onclick = async () => {
+    if (!isCloudConfigured()) {
+      $('cloudMsg').textContent = '⚠️ Active d’abord la connexion Cloud ci-dessus.';
+      return;
+    }
+    $('cloudMsg').textContent = 'Envoi des parcelles et interventions vers le serveur…';
+    try {
+      for (const p of parcels) {
+        await pushParcelToCloud(p);
+      }
+      for (const i of interventions) {
+        await pushInterventionToCloud(i);
+      }
+      $('cloudMsg').textContent = `✅ ${parcels.length} parcelle(s) et ${interventions.length} intervention(s) envoyées au Cloud !`;
+    } catch (e) {
+      $('cloudMsg').textContent = '⚠️ Échec de l’envoi : ' + e.message;
+    }
+  };
+
+  $('syncNowBtn').onclick = () => {
+    if (!isCloudConfigured()) {
+      switchTab('view-equipe');
+    } else {
+      syncFromCloud(false);
+    }
+  };
+
+  // --- 3. PROFILS & DROITS (ADMIN / COLLABORATEUR + CODE PIN) ---
+  let adminPin = localStorage.getItem('agriparcelles_admin_pin') || '2026';
+
+  function applyRoleUI() {
+    const isAdmin = profile.role === 'admin';
+    const hasPin = Boolean(adminPin);
+    $('roleIcon').textContent = isAdmin ? '👑' : '👷';
+    $('roleLabel').textContent = isAdmin ? 'Admin' : 'Collab.';
+    $('userNameInput').value = profile.name || '';
+    $('userRoleSelect').value = profile.role || 'collab';
+
+    $('collabParcelNotice').style.display = isAdmin ? 'none' : 'block';
+    $('parcelFormFields').style.display = isAdmin ? 'block' : 'none';
+    $('invHint').textContent = isAdmin
+      ? 'Importe un fichier Excel (.xlsx, .xls) ou CSV pour afficher le tableau d\'inventaire de cette parcelle. Clique sur une cellule pour la modifier, ou ajoute/supprime des lignes.'
+      : 'Consulte et recherche dans le tableau d\'inventaire de cette parcelle (modification réservée à l\'Administrateur).';
+
+    const lockNotice = $('roleLockNotice');
+    const roleSelect = $('userRoleSelect');
+    const pinSetBox = $('pinSetBox');
+    const pinUnlockBox = $('pinUnlockBox');
+    const pinDesc = $('pinDesc');
+
+    if (!isAdmin) {
+      lockNotice.style.display = 'block';
+      roleSelect.disabled = true;
+      pinSetBox.style.display = 'none';
+      pinUnlockBox.style.display = 'block';
+      pinDesc.textContent = hasPin
+        ? 'Ce téléphone est verrouillé en mode Collaborateur. Saisis le code PIN Administrateur pour repasser en Admin.'
+        : 'Mode Collaborateur actif : aucun code PIN n’a encore été défini sur ce téléphone. Définis un PIN ci-dessous pour verrouiller l’accès Admin.';
+    } else {
+      lockNotice.style.display = 'none';
+      roleSelect.disabled = false;
+      pinSetBox.style.display = 'block';
+      pinUnlockBox.style.display = 'none';
+      pinDesc.textContent = hasPin
+        ? 'Un code PIN est actif sur ce téléphone. Tu peux le modifier ci-dessous.'
+        : 'Important : définis un code PIN à 4 chiffres minimum avant de passer un téléphone en mode Collaborateur.';
+    }
+
+    renderParcels();
+    renderHistory();
+    if (typeof renderMaintenances === 'function') renderMaintenances();
+    if ($('view-inventaire').classList.contains('active')) renderInventoryView();
+  }
+
+  $('saveProfileBtn').onclick = () => {
+    const chosenRole = $('userRoleSelect').value;
+    if (profile.role !== 'admin' && chosenRole === 'admin') {
+      alert('Le passage de Collaborateur à Administrateur nécessite le déblocage par code PIN.');
+      $('userRoleSelect').value = 'collab';
+      return;
+    }
+    if (chosenRole === 'collab' && !adminPin) {
+      alert('Attention : aucun code PIN Administrateur n’est encore enregistré sur ce téléphone. Pense à en créer un dans la carte "Code PIN Administrateur" juste en dessous.');
+    }
+    profile.name = $('userNameInput').value.trim() || (chosenRole === 'admin' ? 'Administrateur' : 'Collaborateur');
+    profile.role = chosenRole;
+    localStorage.setItem('agriparcelles_profile', JSON.stringify(profile));
+    applyRoleUI();
+    alert('Profil enregistré : ' + profile.name + ' (' + (profile.role === 'admin' ? 'Administrateur' : 'Collaborateur') + ')');
+  };
+
+  $('savePinBtn').onclick = () => {
+    if (profile.role !== 'admin') {
+      $('pinMsg').textContent = '⚠️ Seul l’Administrateur peut modifier le code PIN.';
+      return;
+    }
+    const code = $('adminPinInput').value.trim();
+    if (!/^[0-9]{4,12}$/.test(code)) {
+      $('pinMsg').textContent = '⚠️ Saisis entre 4 et 12 chiffres (ex. 2026).';
+      return;
+    }
+    adminPin = code;
+    localStorage.setItem('agriparcelles_admin_pin', adminPin);
+    $('adminPinInput').value = '';
+    $('pinMsg').textContent = '✅ Code PIN enregistré !';
+    applyRoleUI();
+  };
+
+  $('unlockAdminBtn').onclick = () => {
+    const attempt = $('unlockPinInput').value.trim();
+    if (!adminPin) {
+      if (!/^[0-9]{4,12}$/.test(attempt)) {
+        $('pinMsg').textContent = '⚠️ Aucun PIN n’était défini : saisis un nouveau PIN de 4 à 12 chiffres pour activer et débloquer Admin.';
+        return;
+      }
+      adminPin = attempt;
+      localStorage.setItem('agriparcelles_admin_pin', adminPin);
+    } else if (attempt !== adminPin) {
+      $('pinMsg').textContent = '❌ Code PIN incorrect.';
+      return;
+    }
+    profile.role = 'admin';
+    localStorage.setItem('agriparcelles_profile', JSON.stringify(profile));
+    $('unlockPinInput').value = '';
+    $('pinMsg').textContent = '✅ Mode Administrateur débloqué.';
+    applyRoleUI();
+  };
+
+  $('roleToggleBtn').onclick = () => switchTab('view-equipe');
+
+  // --- 4. NAVIGATION ONGLETS ---
+  function switchTab(targetId) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('nav.bottom-nav button').forEach(b => {
+      b.classList.toggle('active', b.dataset.target === targetId || (targetId === 'view-inventaire' && b.dataset.target === 'view-parcelles'));
+    });
+    $(targetId).classList.add('active');
+    if (targetId === 'view-parcelles') setTimeout(() => map.invalidateSize(), 150);
+    if (targetId === 'view-intervention') populateParcelSelects();
+    if (targetId === 'view-historique') {
+      populateFilterSelects();
+      renderHistory();
+    }
+    if (targetId === 'view-entretiens') {
+      populateMaintFilters();
+      renderMaintenances();
+    }
+  }
+
+  document.querySelectorAll('nav.bottom-nav button').forEach(btn => {
+    btn.onclick = () => switchTab(btn.dataset.target);
+  });
+
+  $('backToParcelsBtn').onclick = () => switchTab('view-parcelles');
+
+  // --- 5. CARTE IGN & PARCELLES ---
+  const map = L.map('map').setView([46.2, 2.2], 6);
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+  const ign = L.tileLayer(
+    'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+    { maxZoom: 19, attribution: '© IGN — Géoplateforme' }
+  ).addTo(map);
+
+  let satelliteActive = true;
+  const drawn = L.featureGroup().addTo(map);
+  const savedLayerGroup = L.featureGroup().addTo(map);
+  let currentPolygon = null;
+
+  function areaHa(latlngs) {
+    const pts = latlngs[0] || latlngs;
+    let area = 0, R = 6378137;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i], b = pts[j];
+      area += (b.lng - a.lng) * Math.PI / 180 * (2 + Math.sin(a.lat * Math.PI / 180) + Math.sin(b.lat * Math.PI / 180));
+    }
+    return Math.abs(area * R * R / 2) / 10000;
+  }
+
+  const drawControl = new L.Control.Draw({
+    draw: {
+      polyline: false, rectangle: false, circle: false, circlemarker: false, marker: false,
+      polygon: { allowIntersection: false, showArea: true }
+    },
+    edit: { featureGroup: drawn, edit: false, remove: false }
+  });
+  map.addControl(drawControl);
+
+  map.on(L.Draw.Event.CREATED, e => {
+    if (profile.role !== 'admin') {
+      $('status').textContent = 'Action réservée à l’Administrateur.';
+      return;
+    }
+    drawn.clearLayers();
+    currentPolygon = e.layer;
+    drawn.addLayer(currentPolygon);
+    const ha = areaHa(currentPolygon.getLatLngs());
+    $('status').textContent = 'Contour tracé : ' + ha.toFixed(2).replace('.', ',') + ' ha. Donne un nom et enregistre.';
+  });
+
+  $('locate').onclick = () => {
+    if (!navigator.geolocation) { $('status').textContent = 'Géolocalisation non disponible.'; return; }
+    $('status').textContent = 'Recherche de ta position GPS…';
+    navigator.geolocation.getCurrentPosition(pos => {
+      const ll = [pos.coords.latitude, pos.coords.longitude];
+      map.setView(ll, 17);
+      L.circleMarker(ll, { radius: 8, color: '#d14b32', fillOpacity: 0.8 }).addTo(map).bindPopup('Ma position').openPopup();
+      $('status').textContent = 'Position trouvée.';
+    }, () => {
+      $('status').textContent = 'Position non obtenue. Vérifie le GPS.';
+    }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+
+  $('basemap').onclick = () => {
+    if (satelliteActive) {
+      map.removeLayer(ign); osm.addTo(map);
+      $('basemap').textContent = 'Vue : Plan classique';
+    } else {
+      map.removeLayer(osm); ign.addTo(map);
+      $('basemap').textContent = 'Vue : Photo IGN';
+    }
+    satelliteActive = !satelliteActive;
+  };
+
+  $('saveParcel').onclick = async () => {
+    if (profile.role !== 'admin') return;
+    const name = $('parcelName').value.trim();
+    if (!currentPolygon) { $('status').textContent = 'Dessine d’abord le contour sur la carte.'; return; }
+    if (!name) { $('status').textContent = 'Entre un nom pour cette parcelle.'; return; }
+    const newParcel = {
+      id: 'p_' + Date.now(),
+      name,
+      site: $('parcelSite').value,
+      crop: $('crop').value,
+      area: areaHa(currentPolygon.getLatLngs()),
+      geometry: currentPolygon.toGeoJSON()
+    };
+    parcels.push(newParcel);
+    saveParcelsLocal();
+    currentPolygon = null;
+    drawn.clearLayers();
+    $('parcelName').value = '';
+    redrawSavedParcels();
+    renderParcels();
+    $('status').textContent = 'Parcelle "' + name + '" (' + newParcel.site + ') enregistrée !';
+    await pushParcelToCloud(newParcel);
+  };
+
+  $('clearDraw').onclick = () => {
+    drawn.clearLayers();
+    currentPolygon = null;
+    $('status').textContent = 'Dessin effacé.';
+  };
+
+  $('filterSite').onchange = renderParcels;
+
+  function redrawSavedParcels(fitBounds = false) {
+    savedLayerGroup.clearLayers();
+    parcels.forEach(p => {
+      if (p.geometry) {
+        const color = p.crop === 'Cépées' ? '#274c77' : (p.crop === 'Tiges / Cépées' ? '#6d4c91' : '#247a43');
+        const layer = L.geoJSON(p.geometry, {
+          style: { color: color, weight: 3, fillOpacity: 0.18 }
+        }).addTo(savedLayerGroup);
+        const siteLabel = p.site ? ' · ' + escapeHtml(p.site) : '';
+        layer.bindPopup('<strong>' + escapeHtml(p.name) + '</strong><br>' + p.area.toFixed(2).replace('.', ',') + ' ha · ' + escapeHtml(p.crop) + siteLabel);
+      }
+    });
+    if (fitBounds && parcels.length && savedLayerGroup.getLayers().length) {
+      try { map.fitBounds(savedLayerGroup.getBounds(), { padding: [20, 20] }); } catch(e) {}
+    }
+  }
+
+  function renderParcels() {
+    const siteFilter = $('filterSite').value;
+    const filtered = parcels.filter(p => siteFilter === 'ALL' || p.site === siteFilter);
+
+    $('parcelCount').textContent = filtered.length;
+    const container = $('parcelsList');
+    container.innerHTML = '';
+    if (!filtered.length) {
+      container.innerHTML = siteFilter === 'ALL'
+        ? '<p class="empty">Aucune parcelle enregistrée. Dessine ton premier contour sur la carte ci-dessus.</p>'
+        : `<p class="empty">Aucune parcelle enregistrée sur le site <strong>${escapeHtml(siteFilter)}</strong>.</p>`;
+      return;
+    }
+    const isAdmin = profile.role === 'admin';
+    filtered.forEach(p => {
+      const nbInterv = interventions.filter(i => i.parcelId === p.id).length;
+      const hasInv = Boolean(p.inventory && Array.isArray(p.inventory.rows) && p.inventory.rows.length);
+      const div = document.createElement('div');
+      div.className = 'parcel-item';
+      const cropClass = p.crop === 'Cépées' ? 'badge cepees' : (p.crop === 'Tiges / Cépées' ? 'badge both' : 'badge');
+      const siteBadge = p.site ? `<span class="badge site">📍 ${escapeHtml(p.site)}</span>` : '';
+      div.innerHTML = `
+        <div class="parcel-top">
+          <div>
+            <div class="parcel-title">${escapeHtml(p.name)}</div>
+            <div class="parcel-meta">${p.area.toFixed(2).replace('.', ',')} ha · ${nbInterv} intervention(s)${hasInv ? ' · 📦 Inventaire' : ''}</div>
+          </div>
+          <div class="parcel-badges">
+            ${siteBadge}
+            <span class="${cropClass}">${escapeHtml(p.crop)}</span>
+          </div>
+        </div>
+        <div class="parcel-btns">
+          <button class="secondary small" data-action="zoom">📍 Voir</button>
+          <button class="secondary small" data-action="add-int">➕ Intervention</button>
+          <button class="secondary small" data-action="hist">📋 Historique</button>
+          <button class="secondary small" data-action="inv">📦 Inventaire</button>
+          ${isAdmin ? '<button class="secondary small" data-action="edit">✏️ Modifier</button><button class="danger small" data-action="del">🗑️</button>' : ''}
+        </div>
+      `;
+      div.querySelector('[data-action="zoom"]').onclick = () => {
+        if (p.geometry) {
+          const temp = L.geoJSON(p.geometry);
+          map.fitBounds(temp.getBounds(), { padding: [30, 30] });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      };
+      div.querySelector('[data-action="add-int"]').onclick = () => {
+        switchTab('view-intervention');
+        $('intParcel').value = p.id;
+      };
+      div.querySelector('[data-action="hist"]').onclick = () => {
+        switchTab('view-historique');
+        $('filterParcel').value = p.id;
+        renderHistory();
+      };
+      div.querySelector('[data-action="inv"]').onclick = () => {
+        openInventoryForParcel(p.id);
+      };
+      if (isAdmin) {
+        div.querySelector('[data-action="edit"]').onclick = () => {
+          openEditParcelModal(p.id);
+        };
+        div.querySelector('[data-action="del"]').onclick = async () => {
+          if (confirm('Supprimer la parcelle "' + p.name + '" ?')) {
+            parcels = parcels.filter(x => x.id !== p.id);
+            saveParcelsLocal();
+            redrawSavedParcels();
+            renderParcels();
+            await deleteParcelFromCloud(p.id);
+          }
+        };
+      }
+      container.appendChild(div);
+    });
+  }
+
+  // --- 5B. INVENTAIRE EXCEL PAR PARCELLE ---
+  function populateInventoryParcelSelect(selectedId) {
+    const sel = $('invParcelSelect');
+    sel.innerHTML = '';
+    if (!parcels.length) {
+      sel.innerHTML = '<option value="">-- Aucune parcelle --</option>';
+      return;
+    }
+    parcels.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      const siteInfo = p.site ? ' - ' + p.site : '';
+      opt.textContent = p.name + ' (' + p.area.toFixed(2).replace('.', ',') + ' ha' + siteInfo + ')';
+      sel.appendChild(opt);
+    });
+    if (selectedId && Array.from(sel.options).some(o => o.value === selectedId)) {
+      sel.value = selectedId;
+    }
+  }
+
+  function openInventoryForParcel(parcelId) {
+    currentWorkbook = null;
+    currentFileName = '';
+    $('invSheetPickerWrap').style.display = 'none';
+    $('invSearchInput').value = '';
+    $('invStatus').textContent = '';
+    populateInventoryParcelSelect(parcelId);
+    switchTab('view-inventaire');
+    renderInventoryView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  $('invParcelSelect').onchange = () => {
+    currentWorkbook = null;
+    $('invSheetPickerWrap').style.display = 'none';
+    $('invSearchInput').value = '';
+    $('invStatus').textContent = '';
+    renderInventoryView();
+  };
+
+  $('importExcelBtn').onclick = () => {
+    if (typeof XLSX === 'undefined') {
+      $('invStatus').textContent = '⚠️ Bibliothèque Excel non chargée (vérifie ta connexion internet).';
+      return;
+    }
+    $('invExcelInput').click();
+  };
+
+  $('invExcelInput').onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const parcelId = $('invParcelSelect').value;
+    if (!parcelId) return;
+
+    $('invStatus').textContent = 'Lecture du fichier Excel…';
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      currentWorkbook = wb;
+      currentFileName = file.name;
+
+      const sheetSel = $('invSheetSelect');
+      sheetSel.innerHTML = '';
+      wb.SheetNames.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        sheetSel.appendChild(opt);
+      });
+
+      if (wb.SheetNames.length > 1) {
+        $('invSheetPickerWrap').style.display = 'block';
+      } else {
+        $('invSheetPickerWrap').style.display = 'none';
+      }
+
+      await saveSheetToParcel(wb.SheetNames[0]);
+    } catch (err) {
+      console.error(err);
+      $('invStatus').textContent = '⚠️ Erreur lors de la lecture du fichier Excel.';
+    }
+    e.target.value = '';
+  };
+
+  $('invSheetSelect').onchange = async () => {
+    if (!currentWorkbook) return;
+    await saveSheetToParcel($('invSheetSelect').value);
+  };
+
+  async function saveSheetToParcel(sheetName) {
+    const parcelId = $('invParcelSelect').value;
+    const parcel = parcels.find(p => p.id === parcelId);
+    if (!parcel || !currentWorkbook) return;
+
+    const ws = currentWorkbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
+      .filter(r => Array.isArray(r) && r.some(cell => String(cell).trim() !== ''));
+
+    if (!rows.length) {
+      $('invStatus').textContent = '⚠️ Cette feuille Excel est vide.';
+      return;
+    }
+
+    const clonedRows = rows.map(r => [...r]);
+    parcel.inventory = {
+      fileName: currentFileName || 'inventaire.xlsx',
+      sheetName: sheetName,
+      updatedAt: new Date().toISOString(),
+      rows: clonedRows,
+      originalRows: clonedRows.map(r => [...r])
+    };
+
+    try {
+      saveParcelsLocal();
+    } catch (err) {
+      $('invStatus').textContent = '⚠️ Fichier trop volumineux pour la mémoire locale du téléphone.';
+      return;
+    }
+
+    renderParcels();
+    renderInventoryView();
+    $('invStatus').textContent = `✅ Inventaire "${sheetName}" importé (${rows.length - 1} ligne(s)).`;
+    await pushParcelToCloud(parcel);
+  }
+
+  $('invSearchInput').oninput = renderInventoryView;
+
+  $('addInvRowBtn').onclick = async () => {
+    if (profile.role !== 'admin') return;
+    const parcel = parcels.find(p => p.id === $('invParcelSelect').value);
+    if (!parcel || !parcel.inventory || !Array.isArray(parcel.inventory.rows) || !parcel.inventory.rows.length) return;
+
+    const colCount = Math.max(parcel.inventory.rows[0].length, 1);
+    const emptyRow = Array.from({ length: colCount }, () => '');
+    parcel.inventory.rows.push(emptyRow);
+    parcel.inventory.updatedAt = new Date().toISOString();
+
+    try {
+      saveParcelsLocal();
+    } catch (err) {
+      $('invStatus').textContent = '⚠️ Mémoire locale saturée, ligne non ajoutée.';
+      return;
+    }
+
+    renderInventoryView();
+    $('invStatus').textContent = '➕ Nouvelle ligne ajoutée en bas du tableau (clique sur une cellule pour la remplir).';
+    await pushParcelToCloud(parcel);
+  };
+
+  $('revertInvBtn').onclick = async () => {
+    if (profile.role !== 'admin') return;
+    const parcel = parcels.find(p => p.id === $('invParcelSelect').value);
+    if (!parcel || !parcel.inventory || !parcel.inventory.originalRows) return;
+    if (confirm('Annuler toutes les modifications manuelles et revenir au tableau d’origine ?')) {
+      parcel.inventory.rows = parcel.inventory.originalRows.map(r => [...r]);
+      parcel.inventory.updatedAt = new Date().toISOString();
+      saveParcelsLocal();
+      renderInventoryView();
+      $('invStatus').textContent = '↩️ Modifications annulées.';
+      await pushParcelToCloud(parcel);
+    }
+  };
+
+  $('exportExcelBtn').onclick = () => {
+    const parcel = parcels.find(p => p.id === $('invParcelSelect').value);
+    if (!parcel || !parcel.inventory || !parcel.inventory.rows) return;
+    if (typeof XLSX === 'undefined') return;
+    const ws = XLSX.utils.aoa_to_sheet(parcel.inventory.rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, (parcel.inventory.sheetName || 'Inventaire').slice(0, 31));
+    const safeName = parcel.name.replace(/[^a-z0-9_-]/gi, '_');
+    XLSX.writeFile(wb, `inventaire_${safeName}.xlsx`);
+  };
+
+  $('clearInvBtn').onclick = async () => {
+    if (profile.role !== 'admin') return;
+    const parcel = parcels.find(p => p.id === $('invParcelSelect').value);
+    if (!parcel || !parcel.inventory) return;
+    if (confirm('Supprimer le tableau d’inventaire de "' + parcel.name + '" ?')) {
+      delete parcel.inventory;
+      saveParcelsLocal();
+      renderParcels();
+      renderInventoryView();
+      $('invStatus').textContent = 'Inventaire supprimé.';
+      await pushParcelToCloud(parcel);
+    }
+  };
+
+  function hasInventoryEdits(inv) {
+    if (!inv || !Array.isArray(inv.originalRows) || !Array.isArray(inv.rows)) return false;
+    return JSON.stringify(inv.rows) !== JSON.stringify(inv.originalRows);
+  }
+
+  function startCellEdit(td, parcel, rowIdx, colIdx) {
+    if (profile.role !== 'admin') return;
+    if (td.querySelector('input.inv-cell-input')) return;
+
+    const currentVal = parcel.inventory.rows[rowIdx] && parcel.inventory.rows[rowIdx][colIdx] !== undefined
+      ? String(parcel.inventory.rows[rowIdx][colIdx])
+      : '';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'inv-cell-input';
+    input.value = currentVal;
+    td.innerHTML = '';
+    td.appendChild(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const commit = async () => {
+      if (finished) return;
+      finished = true;
+      const newVal = input.value;
+      if (newVal === currentVal) {
+        renderInventoryView();
+        return;
+      }
+      if (!Array.isArray(parcel.inventory.rows[rowIdx])) {
+        parcel.inventory.rows[rowIdx] = [];
+      }
+      parcel.inventory.rows[rowIdx][colIdx] = newVal;
+      parcel.inventory.updatedAt = new Date().toISOString();
+      try {
+        saveParcelsLocal();
+      } catch (err) {
+        $('invStatus').textContent = '⚠️ Mémoire locale saturée, modification non enregistrée.';
+        renderInventoryView();
+        return;
+      }
+      renderInventoryView();
+      $('invStatus').textContent = '💾 Cellule mise à jour.';
+      await pushParcelToCloud(parcel);
+    };
+
+    input.onkeydown = e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+      } else if (e.key === 'Escape') {
+        finished = true;
+        renderInventoryView();
+      }
+    };
+    input.onblur = commit;
+  }
+
+  function renderInventoryView() {
+    const parcel = parcels.find(p => p.id === $('invParcelSelect').value);
+    const container = $('invTableContainer');
+    const metaBar = $('invMetaBar');
+    const searchWrap = $('invSearchWrap');
+    const addRowBtn = $('addInvRowBtn');
+    const revertBtn = $('revertInvBtn');
+    const exportBtn = $('exportExcelBtn');
+    const clearBtn = $('clearInvBtn');
+    const isAdmin = profile.role === 'admin';
+
+    if (!parcel || !parcel.inventory || !Array.isArray(parcel.inventory.rows) || !parcel.inventory.rows.length) {
+      searchWrap.style.display = 'none';
+      addRowBtn.style.display = 'none';
+      revertBtn.style.display = 'none';
+      exportBtn.style.display = 'none';
+      clearBtn.style.display = 'none';
+      metaBar.innerHTML = '';
+      container.innerHTML = '<p class="empty">Aucun inventaire Excel importé pour cette parcelle.</p>';
+      return;
+    }
+
+    searchWrap.style.display = 'block';
+    addRowBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+    exportBtn.style.display = 'inline-flex';
+    revertBtn.style.display = (isAdmin && hasInventoryEdits(parcel.inventory)) ? 'inline-flex' : 'none';
+    clearBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+
+    const allRows = parcel.inventory.rows;
+    const origRows = Array.isArray(parcel.inventory.originalRows) ? parcel.inventory.originalRows : null;
+    const headers = allRows[0] || [];
+    const dataRows = allRows.slice(1).map((row, idx) => ({ row, realIdx: idx + 1 }));
+    const query = $('invSearchInput').value.trim().toLowerCase();
+
+    const filteredEntries = query
+      ? dataRows.filter(entry => entry.row.some(cell => String(cell).toLowerCase().includes(query)))
+      : dataRows;
+
+    const dateStr = parcel.inventory.updatedAt
+      ? new Date(parcel.inventory.updatedAt).toLocaleDateString('fr-FR')
+      : '';
+    metaBar.innerHTML = `
+      <span>📄 <strong>${escapeHtml(parcel.inventory.fileName || '')}</strong> (${escapeHtml(parcel.inventory.sheetName || '')})</span>
+      <span>${filteredEntries.length} / ${dataRows.length} ligne(s)${dateStr ? ' · Maj : ' + dateStr : ''}</span>
+    `;
+
+    container.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    const table = document.createElement('table');
+    table.className = 'inv-table';
+
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    headers.forEach(h => {
+      const th = document.createElement('th');
+      th.textContent = String(h || '');
+      headTr.appendChild(th);
+    });
+    if (isAdmin) {
+      const thAct = document.createElement('th');
+      thAct.textContent = 'Ligne';
+      headTr.appendChild(thAct);
+    }
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    const totalCols = Math.max(headers.length + (isAdmin ? 1 : 0), 1);
+    if (!filteredEntries.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = totalCols;
+      td.className = 'empty';
+      td.textContent = `Aucun résultat pour "${query}".`;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    } else {
+      filteredEntries.forEach(({ row, realIdx }) => {
+        const tr = document.createElement('tr');
+        for (let c = 0; c < headers.length; c++) {
+          const td = document.createElement('td');
+          const valStr = row[c] !== undefined ? String(row[c]) : '';
+          td.textContent = valStr;
+          if (isAdmin) {
+            td.classList.add('editable-cell');
+            td.title = 'Cliquer pour modifier';
+            const origVal = origRows && origRows[realIdx] && origRows[realIdx][c] !== undefined
+              ? String(origRows[realIdx][c])
+              : '';
+            if (origRows && valStr !== origVal) {
+              td.classList.add('cell-edited');
+            }
+            td.onclick = () => startCellEdit(td, parcel, realIdx, c);
+          }
+          tr.appendChild(td);
+        }
+        if (isAdmin) {
+          const tdAct = document.createElement('td');
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'danger xs';
+          delBtn.textContent = '🗑️';
+          delBtn.title = 'Supprimer cette ligne';
+          delBtn.onclick = async () => {
+            if (confirm('Supprimer cette ligne de l’inventaire ?')) {
+              parcel.inventory.rows.splice(realIdx, 1);
+              parcel.inventory.updatedAt = new Date().toISOString();
+              saveParcelsLocal();
+              renderInventoryView();
+              $('invStatus').textContent = '🗑️ Ligne supprimée.';
+              await pushParcelToCloud(parcel);
+            }
+          };
+          tdAct.appendChild(delBtn);
+          tr.appendChild(tdAct);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    container.appendChild(wrap);
+  }
+
+  // --- 6. INTERVENTIONS & PHOTOS ---
+  $('intDate').valueAsDate = new Date();
+
+  function populateParcelSelects() {
+    const sel = $('intParcel');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    if (!parcels.length) {
+      sel.innerHTML = '<option value="">-- Crée d’abord une parcelle --</option>';
+      return;
+    }
+    parcels.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      const siteInfo = p.site ? ' - ' + p.site : '';
+      opt.textContent = p.name + ' (' + p.area.toFixed(2).replace('.', ',') + ' ha - ' + p.crop + siteInfo + ')';
+      sel.appendChild(opt);
+    });
+    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+  }
+
+  function compressImage(file, maxWidth = 800, quality = 0.68) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxWidth) {
+            h = Math.round(h * (maxWidth / w));
+            w = maxWidth;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  $('addPhotoBtn').onclick = () => $('intPhotoInput').click();
+
+  $('intPhotoInput').onchange = async e => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    $('intStatus').textContent = 'Compression des photos en cours…';
+    for (const file of files) {
+      try {
+        const compressed = await compressImage(file);
+        pendingPhotos.push(compressed);
+      } catch (err) {}
+    }
+    renderPendingPhotos();
+    $('intStatus').textContent = '';
+    e.target.value = '';
+  };
+
+  function renderPendingPhotos() {
+    const box = $('photoPreview');
+    box.innerHTML = '';
+    pendingPhotos.forEach((src, idx) => {
+      const div = document.createElement('div');
+      div.className = 'photo-thumb';
+      div.innerHTML = `<img src="${src}" alt="Aperçu"><span>×</span>`;
+      div.querySelector('span').onclick = () => {
+        pendingPhotos.splice(idx, 1);
+        renderPendingPhotos();
+      };
+      box.appendChild(div);
+    });
+  }
+
+  $('saveIntervention').onclick = async () => {
+    const parcelId = $('intParcel').value;
+    const date = $('intDate').value;
+    const workType = $('intWorkType').value;
+    if (!parcelId) { $('intStatus').textContent = '⚠️ Sélectionne une parcelle.'; return; }
+    if (!date) { $('intStatus').textContent = '⚠️ Indique la date.'; return; }
+
+    const parcel = parcels.find(p => p.id === parcelId);
+    const newInt = {
+      id: 'int_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      parcelId: parcelId,
+      parcelName: parcel ? parcel.name : 'Parcelle supprimée',
+      date: date,
+      workType: workType,
+      machine: $('intMachine').value.trim(),
+      products: $('intProducts').value.trim(),
+      duration: $('intDuration').value ? parseFloat($('intDuration').value) : null,
+      comments: $('intComments').value.trim(),
+      photos: [...pendingPhotos],
+      author: profile.name || 'Utilisateur'
+    };
+
+    interventions.unshift(newInt);
+    if (saveInterventionsLocal()) {
+      $('intMachine').value = '';
+      $('intProducts').value = '';
+      $('intDuration').value = '';
+      $('intComments').value = '';
+      pendingPhotos = [];
+      renderPendingPhotos();
+      $('intStatus').textContent = '✅ Intervention enregistrée !';
+      await pushInterventionToCloud(newInt);
+      setTimeout(() => { $('intStatus').textContent = ''; }, 3500);
+    } else {
+      interventions.shift();
+    }
+  };
+
+  // --- 7. HISTORIQUE ---
+  function populateFilterSelects() {
+    const fParcel = $('filterParcel');
+    const prevP = fParcel.value;
+    fParcel.innerHTML = '<option value="ALL">Toutes les parcelles</option>';
+    parcels.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      fParcel.appendChild(opt);
+    });
+    if (prevP && Array.from(fParcel.options).some(o => o.value === prevP)) fParcel.value = prevP;
+
+    const fYear = $('filterYear');
+    const prevY = fYear.value;
+    const years = new Set([new Date().getFullYear().toString()]);
+    interventions.forEach(i => {
+      if (i.date && i.date.length >= 4) years.add(i.date.slice(0, 4));
+    });
+    fYear.innerHTML = '<option value="ALL">Toutes les années</option>';
+    Array.from(years).sort((a, b) => b.localeCompare(a)).forEach(y => {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y;
+      fYear.appendChild(opt);
+    });
+    if (prevY && Array.from(fYear.options).some(o => o.value === prevY)) fYear.value = prevY;
+  }
+
+  $('filterParcel').onchange = renderHistory;
+  $('filterYear').onchange = renderHistory;
+
+  function renderHistory() {
+    const pFilter = $('filterParcel').value;
+    const yFilter = $('filterYear').value;
+
+    const filtered = interventions
+      .filter(i => (pFilter === 'ALL' || i.parcelId === pFilter))
+      .filter(i => (yFilter === 'ALL' || (i.date && i.date.startsWith(yFilter))))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    const totalHours = filtered.reduce((acc, i) => acc + (Number(i.duration) || 0), 0);
+    $('historySummary').textContent = `${filtered.length} intervention(s) · Total : ${totalHours.toFixed(2).replace('.', ',')} h`;
+
+    const list = $('interventionsList');
+    list.innerHTML = '';
+    if (!filtered.length) {
+      list.innerHTML = '<p class="empty">Aucune intervention enregistrée pour ces critères.</p>';
+      return;
+    }
+
+    const isAdmin = profile.role === 'admin';
+    filtered.forEach(item => {
+      const parcelObj = parcels.find(p => p.id === item.parcelId);
+      const pName = parcelObj ? parcelObj.name : item.parcelName;
+      const dateFr = item.date ? item.date.split('-').reverse().join('/') : '';
+
+      const div = document.createElement('div');
+      div.className = 'interv-item';
+      div.innerHTML = `
+        <div class="interv-header">
+          <div>
+            <span class="interv-date">📅 ${dateFr}</span> — <span class="badge">${escapeHtml(pName)}</span>
+          </div>
+          ${isAdmin ? '<button class="danger small" data-del-int="' + item.id + '">🗑️</button>' : ''}
+        </div>
+        <div class="interv-type">${escapeHtml(item.workType)} ${item.duration ? '(' + String(item.duration).replace('.', ',') + ' h)' : ''}</div>
+        ${item.machine ? `<div class="interv-row"><strong>🚜 Matériel :</strong> ${escapeHtml(item.machine)}</div>` : ''}
+        ${item.products ? `<div class="interv-row"><strong>🧪 Produits/Doses :</strong> ${escapeHtml(item.products)}</div>` : ''}
+        ${item.comments ? `<div class="interv-row"><strong>📝 Note :</strong> ${escapeHtml(item.comments)}</div>` : ''}
+        <div class="interv-row" style="font-size:11px;color:var(--muted)">Saisi par : ${escapeHtml(item.author || 'Exploitant')}</div>
+      `;
+
+      if (item.photos && item.photos.length) {
+        const pBox = document.createElement('div');
+        pBox.className = 'interv-photos';
+        item.photos.forEach(src => {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Photo intervention';
+          img.onclick = () => {
+            $('modalImg').src = src;
+            $('photoModal').classList.add('open');
+          };
+          pBox.appendChild(img);
+        });
+        div.appendChild(pBox);
+      }
+
+      if (isAdmin) {
+        const delBtn = div.querySelector('[data-del-int]');
+        if (delBtn) {
+          delBtn.onclick = async () => {
+            if (confirm('Supprimer cette intervention du ' + dateFr + ' ?')) {
+              interventions = interventions.filter(x => x.id !== item.id);
+              saveInterventionsLocal();
+              renderHistory();
+              await deleteInterventionFromCloud(item.id);
+            }
+          };
+        }
+      }
+      list.appendChild(div);
+    });
+  }
+
+  // --- 8. EXPORT / IMPORT FICHIER ---
+  $('exportFullBtn').onclick = () => {
+    const backup = {
+      app: 'AgriParcelles',
+      version: 4.9,
+      exportedAt: new Date().toISOString(),
+      parcels,
+      interventions,
+      maintenances
+    };
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `agriparcelles_sauvegarde_${dateTag}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  $('importFullBtn').onclick = () => $('importFullFile').click();
+
+  $('importFullFile').onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.app === 'AgriParcelles' && Array.isArray(data.parcels)) {
+        if (confirm(`Importer ${data.parcels.length} parcelle(s) et ${(data.interventions || []).length} intervention(s) ?`)) {
+          const existingPIds = new Set(parcels.map(p => p.id));
+          data.parcels.forEach(p => { if (!existingPIds.has(p.id)) parcels.push(p); });
+          const existingIIds = new Set(interventions.map(i => i.id));
+          (data.interventions || []).forEach(i => { if (!existingIIds.has(i.id)) interventions.push(i); });
+          const existingMIds = new Set(maintenances.map(m => m.id));
+          (data.maintenances || []).forEach(m => { if (!existingMIds.has(m.id)) maintenances.push(m); });
+          saveParcelsLocal();
+          saveInterventionsLocal();
+          saveMaintenancesLocal();
+          populateMaintFilters();
+          renderMaintenances();
+          if (typeof switchTab === 'function') switchTab('view-parcelles');
+  redrawSavedParcels(true);
+          renderParcels();
+          alert('Importation réussie !');
+        }
+      } else if (data.type === 'FeatureCollection' || data.type === 'Feature') {
+        const features = data.type === 'FeatureCollection' ? data.features : [data];
+        let added = 0;
+        features.forEach((f, idx) => {
+          if (!f.geometry || !['Polygon', 'MultiPolygon'].includes(f.geometry.type)) return;
+          const props = f.properties || {};
+          parcels.push({
+            id: 'p_imp_' + Date.now() + '_' + idx,
+            name: String(props.name || props.nom || ('Parcelle importée ' + (parcels.length + 1))),
+            site: String(props.site || ''),
+            crop: String(props.crop || props.culture || 'Tiges'),
+            area: Number(props.area_ha || props.area || 0),
+            geometry: f
+          });
+          added++;
+        });
+        saveParcelsLocal();
+        redrawSavedParcels(true);
+        renderParcels();
+        alert(added + ' parcelle(s) GeoJSON importée(s) !');
+      }
+    } catch (err) {
+      alert('Erreur lors de la lecture du fichier.');
+    }
+    e.target.value = '';
+  };
+
+  let editingParcelId = null;
+
+  function openEditParcelModal(parcelId) {
+    const p = parcels.find(x => x.id === parcelId);
+    if (!p) return;
+    editingParcelId = parcelId;
+    $('editParcelName').value = p.name || '';
+    $('editParcelSite').value = p.site || 'Saint-Péray';
+    $('editParcelCrop').value = p.crop || 'Tiges';
+    $('editParcelModal').classList.add('open');
+  }
+
+  $('cancelEditParcelBtn').onclick = () => {
+    editingParcelId = null;
+    $('editParcelModal').classList.remove('open');
+  };
+
+  $('editParcelModal').onclick = () => {
+    editingParcelId = null;
+    $('editParcelModal').classList.remove('open');
+  };
+
+  $('confirmEditParcelBtn').onclick = async () => {
+    if (!editingParcelId || profile.role !== 'admin') return;
+    const p = parcels.find(x => x.id === editingParcelId);
+    if (!p) return;
+    const newName = $('editParcelName').value.trim();
+    if (!newName) {
+      alert('Entre un nom pour cette parcelle.');
+      return;
+    }
+    p.name = newName;
+    p.site = $('editParcelSite').value;
+    p.crop = $('editParcelCrop').value;
+    saveParcelsLocal();
+    redrawSavedParcels(false);
+    renderParcels();
+    populateParcelSelects();
+    populateFilterSelects();
+    if ($('view-inventaire').classList.contains('active')) {
+      populateInventoryParcelSelect($('invParcelSelect').value);
+      renderInventoryView();
+    }
+    $('status').textContent = 'Parcelle "' + p.name + '" mise à jour (' + p.crop + ' · ' + p.site + ').';
+    const updatedParcel = p;
+    editingParcelId = null;
+    $('editParcelModal').classList.remove('open');
+    await pushParcelToCloud(updatedParcel);
+  };
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  
+  // --- 9. ENTRETIENS MACHINE ---
+  let maintenances = JSON.parse(localStorage.getItem('agriparcelles_maintenances') || '[]');
+  let pendingMaintPhotos = [];
+  $('maintDate').valueAsDate = new Date();
+
+  function saveMaintenancesLocal() {
+    try {
+      localStorage.setItem('agriparcelles_maintenances', JSON.stringify(maintenances));
+      return true;
+    } catch (e) {
+      alert("Mémoire du téléphone pleine (trop de photos). Exporte une sauvegarde.");
+      return false;
+    }
+  }
+
+  $('addMaintPhotoBtn').onclick = () => $('maintPhotoInput').click();
+
+  $('maintPhotoInput').onchange = async e => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    $('maintStatus').textContent = 'Compression des photos en cours…';
+    for (const file of files) {
+      try {
+        const compressed = await compressImage(file);
+        pendingMaintPhotos.push(compressed);
+      } catch (err) {}
+    }
+    renderPendingMaintPhotos();
+    $('maintStatus').textContent = '';
+    e.target.value = '';
+  };
+
+  function renderPendingMaintPhotos() {
+    const box = $('maintPhotoPreview');
+    box.innerHTML = '';
+    pendingMaintPhotos.forEach((src, idx) => {
+      const div = document.createElement('div');
+      div.className = 'photo-thumb';
+      div.innerHTML = `<img src="${src}" alt="Aperçu"><span>×</span>`;
+      div.querySelector('span').onclick = () => {
+        pendingMaintPhotos.splice(idx, 1);
+        renderPendingMaintPhotos();
+      };
+      box.appendChild(div);
+    });
+  }
+
+  function populateMaintFilters() {
+    const machines = Array.from(new Set(maintenances.map(m => m.machine).filter(Boolean))).sort();
+    const types = Array.from(new Set(maintenances.map(m => m.type).filter(Boolean))).sort();
+
+    $('machineSuggestions').innerHTML = machines.map(m => `<option value="${escapeHtml(m)}">`).join('');
+
+    const fm = $('filterMaintMachine');
+    const prevM = fm.value;
+    fm.innerHTML = '<option value="ALL">Toutes les machines</option>' +
+      machines.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+    if (prevM && Array.from(fm.options).some(o => o.value === prevM)) fm.value = prevM;
+
+    const ft = $('filterMaintType');
+    const prevT = ft.value;
+    ft.innerHTML = '<option value="ALL">Tous les types</option>' +
+      types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    if (prevT && Array.from(ft.options).some(o => o.value === prevT)) ft.value = prevT;
+  }
+
+  function renderMaintenances() {
+    const mFilter = $('filterMaintMachine').value;
+    const tFilter = $('filterMaintType').value;
+
+    const filtered = maintenances
+      .filter(m => (mFilter === 'ALL' || m.machine === mFilter))
+      .filter(m => (tFilter === 'ALL' || m.type === tFilter))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    const totalHours = filtered.reduce((acc, m) => acc + (Number(m.duration) || 0), 0);
+    const totalCost = filtered.reduce((acc, m) => acc + (Number(m.cost) || 0), 0);
+    $('maintSummary').textContent = `${filtered.length} entretien(s) · ${totalHours.toFixed(2).replace('.', ',')} h · ${totalCost.toFixed(2).replace('.', ',')} €`;
+
+    const list = $('maintList');
+    list.innerHTML = '';
+    if (!filtered.length) {
+      list.innerHTML = '<p class="empty">Aucun entretien enregistré pour ces critères.</p>';
+      return;
+    }
+
+    const isAdmin = profile.role === 'admin';
+    filtered.forEach(item => {
+      const dateFr = item.date ? item.date.split('-').reverse().join('/') : '';
+      const div = document.createElement('div');
+      div.className = 'interv-item';
+      div.innerHTML = `
+        <div class="interv-header">
+          <div>
+            <span class="interv-date">📅 ${dateFr}</span> — <span class="badge">${escapeHtml(item.machine)}</span>
+          </div>
+          ${isAdmin ? '<button class="danger small" data-del-maint="' + item.id + '">🗑️</button>' : ''}
+        </div>
+        <div class="interv-type">${escapeHtml(item.type)}${item.hours !== null && item.hours !== undefined ? ' · ' + item.hours + ' h compteur' : ''}</div>
+        ${(item.duration || item.cost) ? `<div class="interv-row">${item.duration ? '<strong>⏱️ Durée :</strong> ' + String(item.duration).replace('.', ',') + ' h ' : ''}${item.cost ? '<strong>💶 Coût :</strong> ' + Number(item.cost).toFixed(2).replace('.', ',') + ' €' : ''}</div>` : ''}
+        ${item.parts ? `<div class="interv-row"><strong>🔩 Pièces :</strong> ${escapeHtml(item.parts)}</div>` : ''}
+        ${item.comments ? `<div class="interv-row"><strong>📝 Note :</strong> ${escapeHtml(item.comments)}</div>` : ''}
+        <div class="interv-row" style="font-size:11px;color:var(--muted)">Saisi par : ${escapeHtml(item.author || 'Exploitant')}</div>
+      `;
+
+      if (item.photos && item.photos.length) {
+        const pBox = document.createElement('div');
+        pBox.className = 'interv-photos';
+        item.photos.forEach(src => {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Photo entretien';
+          img.onclick = () => {
+            $('modalImg').src = src;
+            $('photoModal').classList.add('open');
+          };
+          pBox.appendChild(img);
+        });
+        div.appendChild(pBox);
+      }
+
+      if (isAdmin) {
+        const delBtn = div.querySelector('[data-del-maint]');
+        if (delBtn) {
+          delBtn.onclick = () => {
+            if (confirm('Supprimer cet entretien du ' + dateFr + ' ?')) {
+              maintenances = maintenances.filter(x => x.id !== item.id);
+              saveMaintenancesLocal();
+              populateMaintFilters();
+              renderMaintenances();
+            }
+          };
+        }
+      }
+      list.appendChild(div);
+    });
+  }
+
+  $('saveMaintBtn').onclick = () => {
+    const machine = $('maintMachine').value.trim();
+    const date = $('maintDate').value;
+    if (!machine) { $('maintStatus').textContent = '⚠️ Indique le nom de la machine.'; return; }
+    if (!date) { $('maintStatus').textContent = '⚠️ Indique la date.'; return; }
+
+    const newMaint = {
+      id: 'm_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      machine,
+      date,
+      hours: $('maintHours').value !== '' ? parseFloat($('maintHours').value) : null,
+      type: $('maintType').value,
+      duration: $('maintDuration').value !== '' ? parseFloat($('maintDuration').value) : null,
+      cost: $('maintCost').value !== '' ? parseFloat($('maintCost').value) : null,
+      parts: $('maintParts').value.trim(),
+      comments: $('maintComments').value.trim(),
+      photos: [...pendingMaintPhotos],
+      author: profile.name || 'Utilisateur'
+    };
+
+    maintenances.unshift(newMaint);
+    if (saveMaintenancesLocal()) {
+      $('maintMachine').value = '';
+      $('maintHours').value = '';
+      $('maintDuration').value = '';
+      $('maintCost').value = '';
+      $('maintParts').value = '';
+      $('maintComments').value = '';
+      pendingMaintPhotos = [];
+      renderPendingMaintPhotos();
+      populateMaintFilters();
+      renderMaintenances();
+      $('maintStatus').textContent = '✅ Entretien enregistré !';
+      setTimeout(() => { $('maintStatus').textContent = ''; }, 3500);
+    } else {
+      maintenances.shift();
+    }
+  };
+
+  $('filterMaintMachine').onchange = renderMaintenances;
+  $('filterMaintType').onchange = renderMaintenances;
+  populateMaintFilters();
+
+  // --- INITIALISATION ---
+  $('farmCodeInput').value = cloudCfg.farmCode || '';
+  $('supaUrlInput').value = cloudCfg.url || '';
+  $('supaKeyInput').value = cloudCfg.key || '';
+
+  redrawSavedParcels(true);
+  applyRoleUI();
+  if (isCloudConfigured()) {
+    syncFromCloud(true);
+    setInterval(() => syncFromCloud(true), 30000);
+  }
+})();
+</script>
+</body>
+</html>
